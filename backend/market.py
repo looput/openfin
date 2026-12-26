@@ -257,7 +257,7 @@ def chart(symbol, period, refresh=False):
 
 
 def research(kind, symbol, name, refresh=False):
-    from .research import news, finance, valuation, southbound
+    from research import news, finance, valuation, southbound
     fn = {'news': news, 'finance': finance, 'valuation': valuation, 'southbound': southbound}[kind]
     return cached(kind + symbol, 1200 if kind == 'news' else 21600, lambda: fn(symbol, name), refresh, 15)
 

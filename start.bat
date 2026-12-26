@@ -31,6 +31,33 @@ if not exist .venv\.deps-installed (
   echo done > .venv\.deps-installed
 )
 
+where npm >nul 2>nul
+if errorlevel 1 (
+  echo [OpenFin] 未检测到 Node.js / npm，前端构建需要 Node.js 18 或更高版本。
+  echo 请先安装 Node.js: https://nodejs.org/
+  pause
+  exit /b 1
+)
+
+if not exist backend\dist\index.html (
+  echo [OpenFin] 首次运行：安装前端依赖并构建...
+  pushd frontend
+  call npm ci
+  if errorlevel 1 (
+    popd
+    echo [OpenFin] 前端依赖安装失败，请检查网络后重新双击本文件。
+    pause
+    exit /b 1
+  )
+  call npm run build
+  popd
+  if errorlevel 1 (
+    echo [OpenFin] 前端构建失败，请查看上方错误信息。
+    pause
+    exit /b 1
+  )
+)
+
 set PORT=8000
 echo [OpenFin] 启动中，浏览器将打开 http://127.0.0.1:8000
 echo [OpenFin] 关闭本窗口即停止服务。

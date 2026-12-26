@@ -1,13 +1,11 @@
 import { useState } from 'react'
 import {
-  Banknote,
   Bell,
   BookOpen,
   BriefcaseBusiness,
   Building2,
   CalendarDays,
   CandlestickChart,
-  ChartNoAxesCombined,
   ChevronRight,
   CircleDollarSign,
   Coins,
@@ -20,7 +18,6 @@ import {
   Landmark,
   Leaf,
   Library as LibraryIcon,
-  LineChart,
   LockKeyhole,
   MessagesSquare,
   Newspaper,
@@ -30,7 +27,6 @@ import {
   Star,
   Trash2,
   Upload,
-  Users,
   Wallet,
 } from 'lucide-react'
 import {
@@ -303,11 +299,7 @@ export function Catalog() {
     const [id, name, desc, Icon] = categories[i],
       g = group(i)
     return (
-      <button
-        key={id}
-        className="category"
-        onClick={() => a.show('dataset:' + id)}
-      >
+      <button key={id} className="category" onClick={() => a.show('dataset:' + id)}>
         <span className={'category-icon ' + tones[i]}>
           <Icon size={20} />
         </span>

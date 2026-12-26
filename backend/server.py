@@ -124,7 +124,7 @@ def document():
 @app.get('/')
 @app.get('/<path:path>')
 def web(path='index.html'):
-    return send_from_directory(Path(__file__).resolve().parent.parent / 'frontend' / 'dist', path)
+    return send_from_directory(Path(__file__).parent / 'dist', path)
 
 
 if __name__ == '__main__':
