@@ -8,6 +8,7 @@ import {
   CircleUserRound,
   Copy,
   Database,
+  Globe,
   Lightbulb,
   List,
   Menu,
@@ -23,6 +24,7 @@ import {
 import Agent from './agent'
 import { Catalog, Library } from './pages'
 import Daily from './daily'
+import PageFetch from './pagefetch'
 import { Logo, Modal, pages, patchView, periods, ticker, useStored } from './shared'
 import { SearchModal, StockPanel, Watch } from './stock'
 import { Context, copy, useApp, useController } from './workspace'
@@ -36,6 +38,7 @@ const navIcons = {
   chat: MessageSquareText,
   catalog: Database,
   library: BookOpenText,
+  pagefetch: Globe,
 }
 function Sidebar() {
   const a = useApp(),
@@ -72,6 +75,7 @@ function Sidebar() {
       {nav('chat')}
       {nav('catalog')}
       {nav('library')}
+      {nav('pagefetch')}
       <div className="history-head">
         <small>历史对话</small>
         <button title="新建对话" onClick={() => a.start()}>
@@ -367,6 +371,8 @@ function App() {
           <Catalog />
         ) : w.page === 'library' ? (
           <Library />
+        ) : w.page === 'pagefetch' ? (
+          <PageFetch />
         ) : w.page === 'daily' ? (
           <Daily />
         ) : (

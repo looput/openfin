@@ -7,7 +7,7 @@ from backend import assistant
 from backend import catalog
 from backend import daily
 from backend import market
-from backend import westock
+from backend import pagefetch, westock
 from backend.server import app
 
 
@@ -377,6 +377,15 @@ class AssistantTests(unittest.TestCase):
                 self.assertEqual(r.status_code, 400)
             self.assertEqual(client.get('/api/chart/hk00700/unsupported').status_code, 400)
             self.assertEqual(client.get('/api/data/not-a-source').status_code, 400)
+
+
+class PageFetchTests(unittest.TestCase):
+    def test_safe_url_blocks_private_and_bad_schemes(self):
+        self.assertFalse(pagefetch._safe_url('http://127.0.0.1/admin'))
+        self.assertFalse(pagefetch._safe_url('http://192.168.1.1/'))
+        self.assertFalse(pagefetch._safe_url('file:///etc/passwd'))
+        self.assertFalse(pagefetch._safe_url('https://example.com:8443/'))
+        self.assertFalse(pagefetch._safe_url('https://user:pass@example.com/'))
 
 
 if __name__ == '__main__':

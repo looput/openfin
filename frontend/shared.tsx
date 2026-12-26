@@ -89,6 +89,7 @@ export const pages: Record<string, string> = {
   chat: '主对话',
   catalog: '数据分类',
   library: '知识库',
+  pagefetch: '页面获取',
 }
 export const ticker = (s: string) => s.slice(2).split('.')[0] + '.' + s.slice(0, 2).toUpperCase()
 export const decimals = (s: string) => (s.startsWith('hk') ? 3 : 2)

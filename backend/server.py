@@ -4,6 +4,7 @@ from flask import Flask, jsonify, request, send_from_directory
 from . import daily, market, westock
 from .assistant import ask, model_name
 from .documents import extract
+from .pagefetch import page_op
 
 app = Flask(__name__, static_folder=None)
 app.config['MAX_CONTENT_LENGTH'] = 8 * 1024 * 1024
@@ -105,6 +106,16 @@ def agent():
     if body.get('period', 'minute') not in market.PERIODS:
         raise ValueError('周期无效')
     return jsonify(ask(body))
+
+
+@app.post('/api/page')
+def page():
+    body = request.get_json()
+    if not isinstance(body, dict) or body.get('op') not in (
+            'open', 'search', 'click', 'scroll', 'link', 'back', 'reload'):
+        raise ValueError('页面操作参数无效')
+    return jsonify(page_op(body.get('session', ''), body['op'],
+                           body.get('value', ''), body.get('x'), body.get('y')))
 
 
 @app.post('/api/document')
