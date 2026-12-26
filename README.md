@@ -2,6 +2,8 @@
 
 开源的个人股票 AI 研究工作台：自选股行情、个股研究、每日速读、数据分类、知识库与对话式助手。数据来自公开接口，本地运行，自选、持仓、笔记与对话仅保存在当前浏览器。
 
+![OpenFin 数据流与本地边界](docs/images/architecture.svg)
+
 ## 功能
 
 - **我的个股**：A 股 / 港股 / 美股自选列表，分时、五日、日 K / 周 K / 月 K、成交量与均线，标注数据来源与获取时间
@@ -10,6 +12,26 @@
 - **数据分类**：股票、基金、理财、大盘、板块、债券、宏观、外汇、大宗商品、期货、财经资讯、公共工具、期权、ESG、微信公众号等公开数据，可逐项开关 Agent 调用权限；支持可选的本机 WeStock CLI 通道
 - **OpenFin 助手**：对话式提问，Agent 按需调用本地工具取数并标注溯源；默认使用本地规则，可接入任意 OpenAI 兼容模型
 - **知识库**：本地导入 PDF、Office 新格式、文本、ZIP 与图片（OCR），支持手动引用片段给助手解读
+
+## 界面预览
+
+以下截图来自本机运行的 OpenFin，分别展示自选行情与助手、K 线、个股研究、每日速读、数据分类与知识库：
+
+| 我的个股 · 分时与助手 | 日 K · 均线 |
+| :---: | :---: |
+| ![我的个股](docs/images/openfin-home.png) | ![日 K 线](docs/images/openfin-kline.png) |
+
+| 公司一页纸 · 估值分位与财务摘要 | 每日速读 · 市场综述 |
+| :---: | :---: |
+| ![公司一页纸](docs/images/openfin-dossier.png) | ![每日速读](docs/images/openfin-daily.png) |
+
+| 数据分类 · 18 类公开数据 | 知识库 · 本地文档 |
+| :---: | :---: |
+| ![数据分类](docs/images/openfin-catalog.png) | ![知识库](docs/images/openfin-knowledge.png) |
+
+主对话界面：
+
+![OpenFin 助手](docs/images/openfin-assistant.png)
 
 ## 快速开始
 
@@ -67,6 +89,8 @@ Windows PowerShell 可用 `$env:OPENFIN_BASE_URL="..."` 设置，或复制 `.env
 .
 ├── frontend/          # React + TypeScript 源码、index.html、Vite/TS 配置、public/
 ├── backend/           # Flask 服务与行情、研究、助手等 Python 模块
+├── backend/dist/      # 前端构建产物（由 npm run build 生成）
+├── docs/images/       # README 配图（架构图与界面截图）
 ├── tests/             # 后端单元测试 (test_openfin.py)
 ├── README.md
 ├── LICENSE

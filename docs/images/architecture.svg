@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="470" viewBox="0 0 1200 470" font-family="'Microsoft YaHei','PingFang SC','Noto Sans CJK SC',sans-serif">
+  <defs>
+    <marker id="arrow" markerWidth="10" markerHeight="8" refX="9" refY="4" orient="auto">
+      <path d="M0,0 L10,4 L0,8 Z" fill="#8b7cf6"/>
+    </marker>
+    <linearGradient id="head" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#7c5cff"/><stop offset="1" stop-color="#a78bfa"/>
+    </linearGradient>
+  </defs>
+  <rect width="1200" height="470" fill="#faf9f8"/>
+  <rect x="0" y="0" width="1200" height="6" fill="url(#head)"/>
+  <text x="40" y="46" font-size="24" font-weight="700" fill="#1e293b">OpenFin 数据流与本地边界</text>
+  <text x="40" y="70" font-size="13" fill="#64748b">浏览器前端 ↔ Flask 本地服务 ↔ 公开数据 / 本地文档 / 可选模型；自选、持仓、笔记与对话仅保存在当前浏览器</text>
+
+  <!-- Column 1 -->
+  <rect x="40" y="98" width="290" height="302" rx="14" fill="#ffffff" stroke="#e2e8f0" stroke-width="1.5"/>
+  <rect x="40" y="98" width="290" height="46" rx="14" fill="#f3f0ff"/>
+  <rect x="40" y="130" width="290" height="14" fill="#f3f0ff"/>
+  <text x="60" y="127" font-size="15" font-weight="700" fill="#5b3fd6">浏览器前端 · React + TypeScript</text>
+  <g font-size="13" fill="#334155">
+    <rect x="60" y="164" width="250" height="40" rx="8" fill="#f8fafc" stroke="#e2e8f0"/><text x="76" y="189">每日速读 · 综述 / 指数 / 快讯</text>
+    <rect x="60" y="212" width="250" height="40" rx="8" fill="#f8fafc" stroke="#e2e8f0"/><text x="76" y="237">我的个股 · 分时 / 日K / 一页纸</text>
+    <rect x="60" y="260" width="250" height="40" rx="8" fill="#f8fafc" stroke="#e2e8f0"/><text x="76" y="285">主对话 · 本地 Agent / 溯源引用</text>
+    <rect x="60" y="308" width="250" height="40" rx="8" fill="#f8fafc" stroke="#e2e8f0"/><text x="76" y="333">数据分类 · 18 类开关与权限</text>
+    <rect x="60" y="356" width="250" height="32" rx="8" fill="#f8fafc" stroke="#e2e8f0"/><text x="76" y="377" font-size="12">知识库 · 文档导入与片段引用</text>
+  </g>
+
+  <!-- Arrow 1 -->
+  <line x1="334" y1="248" x2="386" y2="248" stroke="#8b7cf6" stroke-width="2.5" marker-end="url(#arrow)"/>
+  <text x="336" y="230" font-size="10.5" fill="#7c5cff">JSON API</text>
+
+  <!-- Column 2 -->
+  <rect x="392" y="98" width="310" height="302" rx="14" fill="#ffffff" stroke="#e2e8f0" stroke-width="1.5"/>
+  <rect x="392" y="98" width="310" height="46" rx="14" fill="#e8faf3"/>
+  <rect x="392" y="130" width="310" height="14" fill="#e8faf3"/>
+  <text x="412" y="127" font-size="15" font-weight="700" fill="#0f766e">Flask 本地服务 · 127.0.0.1:8000</text>
+  <g font-size="13" fill="#334155">
+    <rect x="412" y="160" width="270" height="46" rx="8" fill="#f0fdf8" stroke="#bbf7d0"/><text x="428" y="180" font-weight="600">请求边界与校验</text><text x="428" y="197" font-size="11.5" fill="#64748b">X-OpenFin: 1 · 8MB 上限</text>
+    <rect x="412" y="216" width="270" height="46" rx="8" fill="#f0fdf8" stroke="#bbf7d0"/><text x="428" y="236" font-weight="600">行情与研究模块</text><text x="428" y="253" font-size="11.5" fill="#64748b">market / daily / research / catalog</text>
+    <rect x="412" y="272" width="270" height="46" rx="8" fill="#f0fdf8" stroke="#bbf7d0"/><text x="428" y="292" font-weight="600">本地缓存与快照</text><text x="428" y="309" font-size="11.5" fill="#64748b">来源与时间标注 · 失败如实报暂无</text>
+    <rect x="412" y="328" width="270" height="52" rx="8" fill="#f0fdf8" stroke="#bbf7d0"/><text x="428" y="348" font-weight="600">助手编排与文档解析</text><text x="428" y="365" font-size="11.5" fill="#64748b">本地规则回答；配置后调用 OpenAI 兼容模型</text>
+  </g>
+
+  <!-- Arrow 2 -->
+  <line x1="706" y1="248" x2="758" y2="248" stroke="#8b7cf6" stroke-width="2.5" marker-end="url(#arrow)"/>
+  <text x="710" y="230" font-size="10.5" fill="#7c5cff">按需取数</text>
+
+  <!-- Column 3 -->
+  <rect x="764" y="98" width="396" height="302" rx="14" fill="#ffffff" stroke="#e2e8f0" stroke-width="1.5"/>
+  <rect x="764" y="98" width="396" height="46" rx="14" fill="#fff7ed"/>
+  <rect x="764" y="130" width="396" height="14" fill="#fff7ed"/>
+  <text x="784" y="127" font-size="15" font-weight="700" fill="#c2410c">数据源与可选能力</text>
+  <g font-size="13" fill="#334155">
+    <rect x="784" y="160" width="172" height="104" rx="10" fill="#fffaf5" stroke="#fed7aa"/><text x="798" y="184" font-weight="700">公开接口</text><text x="798" y="206" font-size="11.5" fill="#64748b">腾讯证券 · 新浪财经</text><text x="798" y="224" font-size="11.5" fill="#64748b">东方财富 · 巨潮资讯</text><text x="798" y="242" font-size="11.5" fill="#64748b">AKShare 聚合数据</text>
+    <rect x="968" y="160" width="172" height="104" rx="10" fill="#fffaf5" stroke="#fed7aa"/><text x="982" y="184" font-weight="700">本地知识库</text><text x="982" y="206" font-size="11.5" fill="#64748b">PDF / Office / 文本</text><text x="982" y="224" font-size="11.5" fill="#64748b">图片 OCR · 本机解析</text><text x="982" y="242" font-size="11.5" fill="#64748b">手动引用片段给助手</text>
+    <rect x="784" y="276" width="172" height="104" rx="10" fill="#fffaf5" stroke="#fed7aa"/><text x="798" y="300" font-weight="700">WeStock CLI</text><text x="798" y="322" font-size="11.5" fill="#64748b">可选通道</text><text x="798" y="340" font-size="11.5" fill="#64748b">需本机安装并授权</text><text x="798" y="358" font-size="11.5" fill="#64748b">未装不影响其余功能</text>
+    <rect x="968" y="276" width="172" height="104" rx="10" fill="#fffaf5" stroke="#fed7aa"/><text x="982" y="300" font-weight="700">外部大模型</text><text x="982" y="322" font-size="11.5" fill="#64748b">可选 OpenAI 兼容接口</text><text x="982" y="340" font-size="11.5" fill="#64748b">OPENFIN_BASE_URL</text><text x="982" y="358" font-size="11.5" fill="#64748b">未配置时用本地规则</text>
+  </g>
+
+  <!-- Footer -->
+  <rect x="40" y="418" width="1120" height="38" rx="10" fill="#eef2ff" stroke="#c7d2fe"/>
+  <text x="60" y="442" font-size="13" fill="#3730a3">本地优先：自选、持仓、笔记与对话仅保存在当前浏览器；服务没有登录鉴权，请勿将端口直接暴露公网。</text>
+</svg>
