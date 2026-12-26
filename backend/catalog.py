@@ -15,10 +15,10 @@ _SHFE = "https://www.shfe.com.cn"
 
 
 def _get(url, **params):
-    # 深交所和东方财富偶发读取超时。只对读超时再试一次，不重试 HTTP 错误。
+    # 深交所和东方财富偶发读取超时或连接中断。只对连接类错误再试一次，不重试 HTTP 错误。
     try:
         response = requests.get(url, params=params, timeout=(2, 4))
-    except requests.ReadTimeout:
+    except (requests.ConnectionError, requests.ReadTimeout):
         response = requests.get(url, params=params, timeout=(2, 4))
     response.raise_for_status()
     return response.content

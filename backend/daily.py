@@ -3,7 +3,6 @@ import math
 import re
 import time
 from concurrent.futures import ThreadPoolExecutor
-from datetime import datetime
 
 from . import market
 from .catalog import _get
@@ -81,7 +80,10 @@ def trends(refresh=False):
 def _activity():
     import akshare as ak
     fields = ak.stock_market_activity_legu().set_index('item')['value']
-    stamp = datetime.strptime(str(fields['统计日期']), '%Y-%m-%d %H:%M:%S')
+    # 来源有时只给日期，有时带时分秒；按原样截取，缺失时间不臆造。
+    stamp = re.match(r'\d{4}-\d{2}-\d{2}(?:[ T]\d{2}:\d{2})?', str(fields['统计日期']).strip())
+    if not stamp:
+        raise ValueError('无效的涨跌家数统计时间')
     counts = {}
     for key, field in [('up', '上涨'), ('flat', '平盘'), ('down', '下跌'), ('paused', '停牌'),
                        ('limitUp', '涨停'), ('limitDown', '跌停')]:
@@ -92,7 +94,7 @@ def _activity():
     total = counts['up'] + counts['flat'] + counts['down']
     if not total or counts['limitUp'] > counts['up'] or counts['limitDown'] > counts['down']:
         raise ValueError('无法核对涨跌家数')
-    return dict(counts, asof=stamp.strftime('%Y-%m-%d %H:%M'), ratio=round(100 * counts['up'] / total, 1),
+    return dict(counts, asof=stamp[0].replace('T', ' '), ratio=round(100 * counts['up'] / total, 1),
                 source='AKShare · 乐咕乐股', url='https://legulegu.com/stockdata/market-activity')
 
 

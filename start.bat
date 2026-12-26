@@ -6,8 +6,16 @@ title OpenFin
 where python >nul 2>nul
 if errorlevel 1 (
   echo [OpenFin] 未检测到 Python。
-  echo 请先安装 Python 3.11 或更高版本: https://www.python.org/downloads/
+  echo 请先安装 Python 3.11.5 或更高版本: https://www.python.org/downloads/
   echo 安装时务必勾选 "Add python.exe to PATH"，装完再双击本文件。
+  pause
+  exit /b 1
+)
+
+python -c "import sys; sys.exit(0 if sys.version_info >= (3, 11, 5) else 1)" >nul 2>nul
+if errorlevel 1 (
+  echo [OpenFin] 需要 Python 3.11.5 或更高版本（AKShare 依赖的最低版本）。
+  python -V
   pause
   exit /b 1
 )
@@ -58,9 +66,9 @@ if not exist backend\dist\index.html (
   )
 )
 
-set PORT=8000
-echo [OpenFin] 启动中，浏览器将打开 http://127.0.0.1:8000
+if not defined PORT set PORT=8000
+echo [OpenFin] 启动中，浏览器将打开 http://127.0.0.1:%PORT%
 echo [OpenFin] 关闭本窗口即停止服务。
-start "" http://127.0.0.1:8000
+start "" http://127.0.0.1:%PORT%
 python -m backend.server
 pause

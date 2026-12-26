@@ -336,7 +336,8 @@ def ask(body):
                 actions.insert(0, dict(kind='stock', value=target, label='打开' + q['name']))
             lines = []
             for item in result['items']:
-                line = f"{item['name']}（{item['time']}）\n{item['price']} {item['currency']}，涨跌幅 {item['pct']}%，日内 {item['low']} – {item['high']}。"
+                pct = f"{item['pct']:+.2f}%" if item['pct'] is not None else '—'
+                line = f"{item['name']}（{item['time']}）\n{item['price']} {item['currency']}，涨跌幅 {pct}，日内 {item['low']} – {item['high']}。"
                 if item['pe'] is not None:
                     line += f" 市盈率 {item['pe']} 倍" + (f"，市净率 {item['pb']} 倍。" if item['pb'] else '。')
                 for field, label, unit in [('cap', '市值', '亿'), ('turnover', '换手', '%'), ('amount', '成交额', ''), ('volume', '成交量', item['unit'])]:

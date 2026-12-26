@@ -12,7 +12,7 @@ export type Quote = Stock & {
   low: number
   amount: number | null
   volume: number
-  amp: number
+  amp: number | null
   cap: number | null
   floatCap: number | null
   pe: number | null
@@ -171,7 +171,11 @@ export function useStored<T>(key: string, defaultValue: T) {
   const id = 'openfin:' + key
   const [value, setValue] = useState<T>(() => {
     try {
-      return JSON.parse(localStorage.getItem(id) ?? 'null') ?? defaultValue
+      const stored = JSON.parse(localStorage.getItem(id) ?? 'null')
+      if (stored === null || stored === undefined) return defaultValue
+      // 旧版本保存的对象可能缺少新增字段，按默认值补齐，避免读取 undefined 报错。
+      const plain = (v: unknown) => !!v && typeof v === 'object' && !Array.isArray(v)
+      return plain(defaultValue) && plain(stored) ? { ...defaultValue, ...stored } : stored
     } catch {
       return defaultValue
     }
@@ -200,7 +204,11 @@ export async function api<T>(path: string, body?: FormData | object, signal?: Ab
       : {}),
   })
   if (!r.headers.get('Content-Type')?.includes('application/json'))
-    throw Error('服务暂时无法连接，请检查本地数据服务')
+    throw Error(
+      r.status === 503
+        ? '前端尚未构建或服务未就绪，请查看终端提示'
+        : `本地服务返回了非 JSON 响应（HTTP ${r.status}），请查看终端日志`,
+    )
   const data = await r.json()
   if (!r.ok) throw Error(data.error || '加载失败')
   return data

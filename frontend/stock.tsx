@@ -254,11 +254,11 @@ function Finance({ q }: { q: Quote }) {
       <div className="metrics">
         {[
           ['总市值', q.cap ? Math.round(q.cap) + '亿' : '—'],
-          ['市盈率', q.pe],
-          ['市净率', q.pb],
+          ['市盈率', q.pe ?? '—'],
+          ['市净率', q.pb ?? '—'],
           ['成交额', amount(q.amount)],
           ['换手率', q.turnover == null ? '—' : q.turnover + '%'],
-          ['振幅', q.amp + '%'],
+          ['振幅', q.amp == null ? '—' : q.amp + '%'],
         ].map(([k, v]) => (
           <div key={k}>
             <span>{k}</span>
@@ -268,7 +268,7 @@ function Finance({ q }: { q: Quote }) {
       </div>
       <button className="link" onClick={() => a.show('holding')}>
         {pos?.shares
-          ? `我的持仓 ${pos.shares} 股 · 浮动盈亏 ${pos.cost ? signed((q.price - Number(pos.cost)) * Number(pos.shares)) : '—'}`
+          ? `我的持仓 ${pos.shares} 股 · 浮动盈亏 ${Number(pos.cost) > 0 && Number(pos.shares) > 0 ? signed((q.price - Number(pos.cost)) * Number(pos.shares)) : '—'}`
           : '编辑分组与持仓'}
         <PencilLine size={14} />
       </button>
@@ -391,7 +391,7 @@ function QuotePanel({ q }: { q: Quote }) {
     ['成交量', amount(q.volume) + q.unit],
     ['市盈率', q.pe ?? '—'],
     ['市净率', q.pb ?? '—'],
-    ['振幅', q.amp + '%'],
+    ['振幅', q.amp == null ? '—' : q.amp + '%'],
   ]
   return (
     <>

@@ -13,7 +13,7 @@
 
 ## 快速开始
 
-需要 Python 3.11+ 与 Node.js 18+。
+需要 Python 3.11.5+（AKShare 依赖的最低版本）与 Node.js 18+。
 
 ```bash
 # 1. 安装 Python 依赖
@@ -31,7 +31,13 @@ python -m backend.server
 
 打开 http://127.0.0.1:8000 。
 
-Windows 用户可直接双击 `start.bat`：首次运行时自动创建虚拟环境、安装依赖、构建前端并打开浏览器。
+也可以直接用启动脚本完成上面三步：
+
+- Windows：双击 `start.bat`（自动创建虚拟环境、安装依赖、构建前端并打开浏览器）。
+- macOS / Linux：`./start.sh`（同上，首次运行需要几分钟）。
+- 脚本用 `.venv/.deps-installed` 记录依赖是否装过；修改 `requirements.txt` 后删除该文件重新运行即可。
+
+若忘记构建前端，服务仍会启动，首页会提示需要执行的命令，终端也会打印同样提示。
 
 前端开发时可在 `frontend/` 下运行 `npm run dev`，`/api` 请求会代理到 `http://127.0.0.1:8000`。
 
@@ -46,7 +52,7 @@ export OPENFIN_MODEL="your-model"
 python -m backend.server
 ```
 
-Windows PowerShell 可用 `$env:OPENFIN_BASE_URL="..."` 设置，或复制 `.env.example` 并在启动前设置环境变量。其他可选变量：`HOST`（默认 `127.0.0.1`）、`PORT`（默认 `8000`）。
+Windows PowerShell 可用 `$env:OPENFIN_BASE_URL="..."` 设置。也可以复制 `.env.example` 为 `.env`，服务启动时会自动读取；已存在的环境变量优先，留空的项视为未设置。其他可选变量：`HOST`（默认 `127.0.0.1`）、`PORT`（默认 `8000`）。
 
 启用模型后，问题、标的、周期、手动附加片段与公开工具结果会发送至所配置的模型服务；可在「本地工作区」设置中关闭模型调用。
 
@@ -55,7 +61,7 @@ Windows PowerShell 可用 `$env:OPENFIN_BASE_URL="..."` 设置，或复制 `.env
 - 服务没有登录鉴权，仅面向本机使用，**请勿将 8000 端口直接暴露到公网**；远程访问请使用 SSH 隧道或 VPN（如 Tailscale）。
 - 不要把真实 API Key 写入代码或提交到仓库；建议通过环境变量注入，并按服务商要求限制额度。
 - WeStock 等本机 CLI 凭证由 CLI 自身管理，请勿在对话中粘贴密钥。
-- 上传的文档仅在本机解析，文字内容保存在浏览器本地存储中，不上传至 OpenFin 服务。
+- 上传的文档只发送给本机运行的 OpenFin 服务解析，不转发外部接口；解析出的文字保存在浏览器本地存储中。
 
 ## 数据来源
 
@@ -71,7 +77,8 @@ Windows PowerShell 可用 `$env:OPENFIN_BASE_URL="..."` 设置，或复制 `.env
 ├── README.md
 ├── LICENSE
 ├── requirements.txt
-├── start.bat
+├── start.bat          # Windows 一键启动
+├── start.sh           # macOS / Linux 一键启动
 ├── .gitignore
 └── .env.example
 ```
@@ -79,8 +86,16 @@ Windows PowerShell 可用 `$env:OPENFIN_BASE_URL="..."` 设置，或复制 `.env
 ## 测试
 
 ```bash
-python -m unittest
+python -m unittest discover -s tests
 ```
+
+## 常见问题
+
+- **首页提示「前端尚未构建」**：在 `frontend/` 下执行 `npm ci && npm run build`，产物会写入 `backend/dist/`，刷新即可。
+- **`pip install -r requirements.txt` 报找不到 akshare**：Python 版本低于 3.11.5，升级解释器后重试。
+- **端口被占用**：先停止占用 8000 的进程，或用 `PORT=8001 python -m backend.server` 换一个端口。
+- **某类数据一直「暂无数据」**：多为上游公开接口限流或改版，页面与助手都会如实标注暂不可用或历史缓存，不会填充模拟数据；可稍后点击刷新重试，或查看运行服务的终端日志定位原因。
+- **`npm ci` 下载缓慢**：仓库内的 `package-lock.json` 指向 npm 官方源，如需镜像可临时用 `npm ci --registry=<镜像地址>`。
 
 ## 免责声明
 

@@ -1,9 +1,35 @@
 import os
+import re
 from pathlib import Path
-from flask import Flask, jsonify, request, send_from_directory
+
+from flask import Flask, abort, jsonify, request, send_from_directory
+from werkzeug.exceptions import HTTPException
+
 from . import daily, market, westock
 from .assistant import ask, model_name
 from .documents import extract
+
+ROOT = Path(__file__).parent.parent
+DIST = Path(__file__).parent / 'dist'
+
+
+def load_env(path=ROOT / '.env'):
+    """读取项目根目录的 .env；已设置的环境变量优先，空值视为未设置。"""
+    try:
+        lines = path.read_text(encoding='utf-8').splitlines()
+    except OSError:
+        return
+    for line in lines:
+        line = line.strip()
+        if not line or line.startswith('#') or '=' not in line:
+            continue
+        key, value = (part.strip() for part in line.split('=', 1))
+        value = value.strip('"\'')
+        if value and re.fullmatch(r'[A-Za-z_][A-Za-z0-9_]*', key) and key not in os.environ:
+            os.environ[key] = value
+
+
+load_env()
 
 app = Flask(__name__, static_folder=None)
 app.config['MAX_CONTENT_LENGTH'] = 8 * 1024 * 1024
@@ -24,6 +50,28 @@ def invalid(error):
 @app.errorhandler(413)
 def too_large(_):
     return jsonify(error='文件不能超过 8 MB'), 413
+
+
+HTTP_MESSAGES = {400: '请求格式无效', 404: '接口或页面不存在', 405: '不支持此请求方法', 415: '请以 JSON 提交请求'}
+
+
+@app.errorhandler(HTTPException)
+def http_error(error):
+    # 前端按 JSON 解析接口响应，未知接口或方法错误也给出可读信息。
+    if request.path.startswith('/api/'):
+        return jsonify(error=HTTP_MESSAGES.get(error.code) or error.description or error.name), error.code
+    return error
+
+
+@app.errorhandler(Exception)
+def unexpected(error):
+    if isinstance(error, HTTPException):
+        return error
+    app.logger.exception('处理 %s %s 时出错', request.method, request.path)
+    message = '服务内部错误，请查看运行服务的终端日志'
+    if request.path.startswith('/api/'):
+        return jsonify(error=message), 500
+    return f'<!doctype html><meta charset="utf-8"><p>{message}</p>', 500, {'Content-Type': 'text/html; charset=utf-8'}
 
 
 @app.get('/api/status')
@@ -124,8 +172,23 @@ def document():
 @app.get('/')
 @app.get('/<path:path>')
 def web(path='index.html'):
-    return send_from_directory(Path(__file__).parent / 'dist', path)
+    if path.startswith('api/'):
+        abort(404)
+    if not (DIST / 'index.html').exists():
+        # 首次运行很容易忘记构建前端，直接给出可执行的下一步。
+        return ('前端尚未构建。请在项目根目录执行：\n\n'
+                '  cd frontend\n  npm ci\n  npm run build\n\n然后刷新本页。\n', 503,
+                {'Content-Type': 'text/plain; charset=utf-8'})
+    return send_from_directory(DIST, path)
 
 
 if __name__ == '__main__':
-    app.run(host=os.getenv('HOST', '127.0.0.1'), port=int(os.getenv('PORT', '8000')), threaded=True)
+    host = os.getenv('HOST') or '127.0.0.1'
+    try:
+        port = int(os.getenv('PORT') or '8000')
+    except ValueError:
+        raise SystemExit('PORT 需要是整数，例如 PORT=8000 python -m backend.server') from None
+    if not (DIST / 'index.html').exists():
+        print('提示：未检测到前端构建产物，请先执行 cd frontend && npm ci && npm run build')
+    print(f'OpenFin 服务：http://{host}:{port}（仅本机使用时请保持 HOST=127.0.0.1）')
+    app.run(host=host, port=port, threaded=True)

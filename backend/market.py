@@ -30,16 +30,29 @@ INDICES = ['sh000001', 'sz399001', 'sz399006', 'sh000300', 'hkHSI', 'hkHSTECH', 
 def cached(key, ttl, loader, refresh=False, timeout=10):
     path = CACHE / (hashlib.sha256(key.encode()).hexdigest() + '.json')
     old = None
-    if path.exists():
+    try:
         old = json.loads(path.read_text())
-        if not refresh and time.time() - old['fetched'] < ttl:
-            return old
+    except (OSError, ValueError):
+        old = None
+    # 缓存文件可能被旧版本或手工编辑写坏，读取失败时按未缓存处理，不阻断接口。
+    if not isinstance(old, dict) or not isinstance(old.get('fetched'), (int, float)):
+        old = None
+    if old and not refresh and time.time() - old['fetched'] < ttl:
+        return old
 
     def download():
         data = dict(loader(), fetched=int(time.time()))
-        with NamedTemporaryFile('w', dir=CACHE, delete=False) as f:
-            json.dump(data, f, ensure_ascii=False, allow_nan=False)
-        Path(f.name).replace(path)
+        name = None
+        try:
+            with NamedTemporaryFile('w', dir=CACHE, delete=False) as f:
+                name = f.name
+                json.dump(data, f, ensure_ascii=False, allow_nan=False)
+            Path(name).replace(path)
+        except Exception:
+            # 序列化失败时清掉半成品，避免上游返回异常值时在缓存目录堆积临时文件。
+            if name:
+                Path(name).unlink(missing_ok=True)
+            raise
         return data
 
     with LOCK:
@@ -179,8 +192,12 @@ def intraday(days):
             parts = record.split()
             if len(parts) < 3:
                 continue
-            t, p, total = parts[0], float(parts[1]), float(parts[2])
-            if p <= 0:
+            t = parts[0]
+            try:
+                p, total = float(parts[1]), float(parts[2])
+            except ValueError:
+                continue
+            if not (math.isfinite(p) and math.isfinite(total)) or p <= 0:
                 continue
             stamp = f'{d[:4]}-{d[4:6]}-{d[6:8]} {t[:2]}:{t[2:]}'
             result.append([stamp, p, p, p, p, max(0, total - volume)])
@@ -225,7 +242,15 @@ def chart(symbol, period, refresh=False):
             points = intraday(payload['data'] if period == 'five' else [payload['data']])
         else:
             rows = payload.get('qfq' + origin) or payload[origin]
-            points = [[r[0], *map(float, r[1:6])] for r in rows]
+            points = []
+            for r in rows:
+                try:
+                    values = [float(v) for v in r[1:6]]
+                except (TypeError, ValueError):
+                    continue
+                # 丢掉非有限值，避免把 NaN 写进缓存和图表 JSON。
+                if len(values) == 5 and all(map(math.isfinite, values)):
+                    points.append([r[0], *values])
             note = '前复权' if payload.get('qfq' + origin) else '未复权'
             if period == 'five':
                 points = points[-5:]
@@ -257,7 +282,7 @@ def chart(symbol, period, refresh=False):
 
 
 def research(kind, symbol, name, refresh=False):
-    from research import news, finance, valuation, southbound
+    from .research import news, finance, valuation, southbound
     fn = {'news': news, 'finance': finance, 'valuation': valuation, 'southbound': southbound}[kind]
     return cached(kind + symbol, 1200 if kind == 'news' else 21600, lambda: fn(symbol, name), refresh, 15)
 

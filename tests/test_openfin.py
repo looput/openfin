@@ -1,3 +1,5 @@
+import hashlib
+import os
 import tempfile
 import unittest
 from pathlib import Path
@@ -7,6 +9,7 @@ from backend import assistant
 from backend import catalog
 from backend import daily
 from backend import market
+from backend import server
 from backend import westock
 from backend.server import app
 
@@ -46,6 +49,47 @@ class MarketTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     market.chart(code, period)
             self.assertEqual(history.call_count, 2)
+
+    @patch('backend.market.quotes')
+    @patch('backend.research.news')
+    def test_research_endpoint_uses_backend_module(self, news, quotes):
+        quotes.return_value = dict(items=[dict(symbol='sh600519', name='贵州茅台')], source='行情', url='')
+        news.return_value = dict(source='东方财富公告', url='https://example.com', items=[
+            dict(date='2026-01-05 10:00', title='年度业绩预告', summary='', source='东方财富公告',
+                 url='https://example.com/1')])
+        with tempfile.TemporaryDirectory() as directory, patch.object(market, 'CACHE', Path(directory)):
+            with app.test_client() as client:
+                data = client.get('/api/research/news/sh600519').json
+        news.assert_called_once_with('sh600519', '贵州茅台')
+        self.assertEqual(data['items'][0]['title'], '年度业绩预告')
+        self.assertIn('东方财富公告', data['source'])
+
+    def test_corrupt_cache_file_is_ignored(self):
+        with tempfile.TemporaryDirectory() as directory:
+            cache = Path(directory)
+            with patch.object(market, 'CACHE', cache):
+                self.assertEqual(market.cached('case', 10, lambda: {'value': 1})['value'], 1)
+                path = cache / (hashlib.sha256(b'case').hexdigest() + '.json')
+                path.write_text('{"value": 2')
+                self.assertEqual(market.cached('case', 10, lambda: {'value': 3})['value'], 3)
+                path.write_text('{"value": 4}')
+                self.assertEqual(market.cached('case', 10, lambda: {'value': 5})['value'], 5)
+
+    @patch('backend.market.requests.get')
+    def test_chart_drops_non_finite_rows(self, get):
+        get.return_value.json.return_value = {'data': {'sh600519': {'qfqday': [
+            ['2026-01-02', 1, 2, 3, 0.5, 100],
+            ['2026-01-03', 1, float('nan'), 3, 0.5, 100]]}}}
+        with tempfile.TemporaryDirectory() as directory, patch.object(market, 'CACHE', Path(directory)):
+            data = market.chart('sh600519', 'day')
+        self.assertEqual([point[0] for point in data['points']], ['2026-01-02'])
+        self.assertEqual(data['note'], '前复权')
+
+    def test_failed_cache_write_leaves_no_temp_file(self):
+        with tempfile.TemporaryDirectory() as directory, patch.object(market, 'CACHE', Path(directory)):
+            with self.assertRaises(ValueError):
+                market.cached('nan', 10, lambda: {'value': float('nan')})
+            self.assertEqual(list(Path(directory).iterdir()), [])
 
     def test_cached_failure_is_marked(self):
         def unavailable():
@@ -183,6 +227,17 @@ class DailyTests(unittest.TestCase):
         items.pop()
         self.assertNotIn('同期沪深样本', report())
 
+    def test_breadth_asof_keeps_source_precision(self):
+        fields = {'统计日期': '2026-01-07', '停牌': 0, '涨停': 0, '跌停': 0, '上涨': 1, '平盘': 0, '下跌': 0}
+        with patch.dict('sys.modules', akshare=unittest.mock.MagicMock()) as modules:
+            modules['akshare'].stock_market_activity_legu.return_value.set_index.return_value = {'value': fields}
+            self.assertEqual(daily._activity()['asof'], '2026-01-07')
+            fields['统计日期'] = '2026-01-07 15:00:00'
+            self.assertEqual(daily._activity()['asof'], '2026-01-07 15:00')
+            fields['统计日期'] = '未知日期'
+            with self.assertRaises(ValueError):
+                daily._activity()
+
     def test_endpoint_rejects_unknown_section(self):
         with app.test_client() as client:
             self.assertEqual(client.get('/api/daily/unknown').status_code, 400)
@@ -254,6 +309,48 @@ class DatasetTests(unittest.TestCase):
         self.assertEqual(result['actions'][0]['value'], 'holders:600519')
         self.assertIn('东方财富', result['sources'][0]['title'])
         self.assertFalse(assistant.ask(dict(message='不要打开茅台股东户数'))['actions'])
+
+
+class ServerTests(unittest.TestCase):
+    def test_api_errors_are_json(self):
+        with app.test_client() as client:
+            unknown = client.get('/api/unknown')
+            self.assertEqual((unknown.status_code, unknown.json['error']), (404, '接口或页面不存在'))
+            bad = client.post('/api/agent', data='{', headers={'X-OpenFin': '1', 'Content-Type': 'application/json'})
+            self.assertEqual((bad.status_code, bad.json['error']), (400, '请求格式无效'))
+            self.assertEqual(client.post('/api/agent', json=dict(message='hi')).status_code, 403)
+
+    @patch('backend.market.quotes', side_effect=RuntimeError('private-detail'))
+    def test_unexpected_error_is_json_and_logged(self, quotes):
+        with app.test_client() as client, self.assertLogs('backend.server', 'ERROR') as logs:
+            response = client.get('/api/quotes?symbols=sh600519')
+        self.assertEqual(response.status_code, 500)
+        self.assertEqual(response.json['error'], '服务内部错误，请查看运行服务的终端日志')
+        self.assertNotIn('private-detail', str(response.json))
+        self.assertIn('RuntimeError', '\n'.join(logs.output))
+
+    def test_homepage_explains_missing_build(self):
+        with tempfile.TemporaryDirectory() as directory, patch.object(server, 'DIST', Path(directory)):
+            with app.test_client() as client:
+                missing = client.get('/')
+                self.assertEqual(missing.status_code, 503)
+                self.assertIn('npm run build', missing.get_data(as_text=True))
+                (Path(directory) / 'index.html').write_text('<html>OpenFin</html>')
+                built = client.get('/')
+                self.assertEqual(built.status_code, 200)
+                self.assertIn('OpenFin', built.get_data(as_text=True))
+                built.close()
+                self.assertEqual(client.get('/assets/missing.js').status_code, 404)
+
+    def test_env_file_does_not_override_existing_values(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / '.env'
+            path.write_text('# 注释\nOPENFIN_MODEL=demo\nOPENFIN_BASE_URL=\nINVALID KEY=x\n')
+            with patch.dict(os.environ, {'OPENFIN_MODEL': 'keep'}, clear=False):
+                server.load_env(path)
+                self.assertEqual(os.environ['OPENFIN_MODEL'], 'keep')
+                self.assertNotIn('OPENFIN_BASE_URL', os.environ)
+            self.assertNotIn('INVALID KEY', os.environ)
 
 
 class WeStockTests(unittest.TestCase):
