@@ -312,7 +312,7 @@ export function Catalog() {
               ) : a.blocked.includes(id) ? (
                 <small>未开启</small>
               ) : (
-                <ShieldCheck size={14} color="#40ba7c" />
+                <ShieldCheck size={14} color="var(--down)" />
               )
             ) : (
               <small>自定义</small>

@@ -344,9 +344,9 @@ export function Logo() {
     <svg width="29" height="29" viewBox="0 0 32 32" fill="none">
       <defs>
         <linearGradient id={gradient} x1="0" y1="1" x2="1" y2="0">
-          <stop stopColor="#6452eb" />
-          <stop offset=".5" stopColor="#9872f6" />
-          <stop offset="1" stopColor="#eda3ec" />
+          <stop stopColor="#5b46d9" />
+          <stop offset=".5" stopColor="#8b68f2" />
+          <stop offset="1" stopColor="#d99ce8" />
         </linearGradient>
       </defs>
       <g fill={`url(#${gradient})`}>

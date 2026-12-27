@@ -18,15 +18,15 @@ import {
 type Point = [string, number, number, number, number, number]
 type ChartData = Source & { points: Point[]; status: string; note: string }
 const palette: Record<number, string> = {
-  5: '#ed9f40',
+  5: '#e0924e',
   10: '#8c70de',
-  20: '#4889de',
+  20: '#5f86e2',
   30: '#dc6db3',
   60: '#45b7c2',
 }
 const maValues = [5, 10, 20, 30, 60]
-const rising = '#e85057',
-  falling = '#0ea681'
+const rising = '#e04853',
+  falling = '#0d9c78'
 function Plot({ data, q, view, limit }: { data: ChartData; q: Quote; view: View; limit: number }) {
   const box = useRef<HTMLDivElement>(null)
   const [{ w, h }, size] = useState({ w: 500, h: 350 })
@@ -154,14 +154,14 @@ function Plot({ data, q, view, limit }: { data: ChartData; q: Quote; view: View;
                   x2={right}
                   y1={py}
                   y2={py}
-                  stroke={ref ? '#bab5b0' : '#e9e7e6'}
+                  stroke={ref ? '#a39cad' : '#e7e4ed'}
                   strokeDasharray={ref ? '4,3' : '2,3'}
                 />
-                <text x={0} y={py + 3} fill={minute && !ref ? (value > base ? rising : falling) : '#918c88'}>
+                <text x={0} y={py + 3} fill={minute && !ref ? (value > base ? rising : falling) : '#7b7487'}>
                   {value.toFixed(digits)}
                 </text>
                 {line && (
-                  <text x={w} y={py + 3} textAnchor="end" fill={ref ? '#918c88' : value > base ? rising : falling}>
+                  <text x={w} y={py + 3} textAnchor="end" fill={ref ? '#7b7487' : value > base ? rising : falling}>
                     {percent((value / base - 1) * 100)}
                   </text>
                 )}
@@ -170,12 +170,12 @@ function Plot({ data, q, view, limit }: { data: ChartData; q: Quote; view: View;
           })}
           {ticks.map((i, j) => (
             <g key={i}>
-              <line x1={x(i)} x2={x(i)} y1={y1} y2={y2} stroke="#efedec" strokeDasharray="3,4" />
+              <line x1={x(i)} x2={x(i)} y1={y1} y2={y2} stroke="#efedf3" strokeDasharray="3,4" />
               <text
                 x={x(i)}
                 y={y2 + 17}
                 textAnchor={j === 0 ? 'start' : j === ticks.length - 1 && !five ? 'end' : 'middle'}
-                fill="#99918d"
+                fill="#a39cad"
               >
                 {tickLabel(i)}
               </text>
@@ -210,18 +210,18 @@ function Plot({ data, q, view, limit }: { data: ChartData; q: Quote; view: View;
               ))}
             </>
           )}
-          <text x="0" y={v1 - 8} fill="#817a76">
+          <text x="0" y={v1 - 8} fill="#7b7487">
             成交量　{amount(active ? v : rows.reduce((sum, a) => sum + a[5], 0))}
             {q.unit}
             {active ? '' : ' · 区间'}
           </text>
           {sqrtScale && (
-            <text x={w} y={v1 - 8} fill="#99918d" textAnchor="end">
+            <text x={w} y={v1 - 8} fill="#a39cad" textAnchor="end">
               平方根刻度
             </text>
           )}
           {[v1, (v1 + v2) / 2, v2].map((py) => (
-            <line key={py} x1={left} x2={right} y1={py} y2={py} stroke="#edeae9" />
+            <line key={py} x1={left} x2={right} y1={py} y2={py} stroke="#efedf3" />
           ))}
           {rows.map(([, op, cl, , , vol], i) => {
             const bh = Math.max(0, (sqrtScale ? Math.sqrt(vol / maxVol) : vol / maxVol) * (v2 - v1))
@@ -238,9 +238,9 @@ function Plot({ data, q, view, limit }: { data: ChartData; q: Quote; view: View;
             )
           })}
           {active && (
-            <g stroke="#958e9e" strokeDasharray="3 2">
+            <g stroke="#8b83a0" strokeDasharray="3 2">
               <path d={`M${x(ix)} 0 V${v2}M0 ${y(c)} H${w}`} />
-              <circle cx={x(ix)} cy={y(c)} r="4" stroke="white" fill="#8869ed" />
+              <circle cx={x(ix)} cy={y(c)} r="4" stroke="white" fill="#6d4bd8" />
             </g>
           )}
         </svg>

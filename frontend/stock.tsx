@@ -448,7 +448,7 @@ export function StockPanel() {
           <h1>{q.name}</h1>
           <small>{ticker(q.symbol)}</small>
           <button title={fav ? '移出自选' : '加入自选'} onClick={() => a.toggle(q.symbol)}>
-            <Heart size={18} color={fav ? '#f25560' : '#999'} fill={fav ? '#f25560' : 'none'} />
+            <Heart size={18} color={fav ? 'var(--up)' : 'var(--faint)'} fill={fav ? 'var(--up)' : 'none'} />
           </button>
           <div className="spacer" />
           <button title="个人视图" onClick={() => a.show('views')}>

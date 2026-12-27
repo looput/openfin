@@ -196,7 +196,7 @@ export default function Agent() {
   return (
     <section className={'agent ' + (primary ? 'primary' : '')}>
       <header className="agent-head">
-        <Sparkles className="purple" size={18} fill="#e2d8ff" />
+        <Sparkles className="purple" size={18} fill="#e2d9fb" />
         <b>{primary ? '主对话' : 'OpenFin 助手'}</b>
         <span className="spacer" />
         <button title="历史对话" onClick={() => a.show('history')}>
