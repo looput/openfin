@@ -11,6 +11,7 @@ from tempfile import NamedTemporaryFile
 import requests
 
 from .catalog import SERIES, load_category, treasury_report
+from .registry import Provider, registry
 
 CACHE = Path(__file__).parent / '.cache' / 'public'
 CACHE.mkdir(parents=True, exist_ok=True)
@@ -127,10 +128,7 @@ def _sina_quotes(codes):
     return dict(items=items, source='新浪财经（备用）', url='https://hq.sinajs.cn/list=' + ','.join(codes))
 
 
-def quotes(symbols, refresh=False):
-    if not symbols or len(symbols) > 50 or not all(SYMBOL.fullmatch(i) for i in symbols):
-        raise ValueError('股票代码无效或一次查询超过 50 个标的')
-    codes = list(dict.fromkeys(i.split('.')[0] if i.startswith('us') else i for i in symbols))
+def _quotes_tx(codes, refresh=False):
     url = QUOTES + ','.join(codes)
     def load():
         r = requests.get(url, timeout=5)
@@ -140,20 +138,35 @@ def quotes(symbols, refresh=False):
         if not any(items):
             raise ValueError('无行情')
         return dict(items=list(filter(None, items)), source='腾讯证券', url=url)
-    def load_with_fallback():
-        try:
-            return load()
-        except Exception:
-            return _sina_quotes(codes)
-    return cached(url, 40, load_with_fallback, refresh)
+    data = cached(url, 40, load, refresh)
+    if refresh and data.get('stale'):
+        raise ValueError('腾讯报价刷新失败')
+    return data
 
 
-def search(query):
-    query = query.strip()[:32]
-    if not query:
-        return []
-    if SYMBOL.fullmatch(query):
-        return [{'symbol': q['symbol'], 'name': q['name']} for q in quotes([query])['items']]
+def _quotes_sina(codes, refresh=False):
+    return cached('sina:' + ','.join(codes), 40, lambda: _sina_quotes(codes), refresh)
+
+
+registry.register(Provider('tx_quote', 'quote', '腾讯证券', QUOTES + '<batch>',
+                           lambda args, timeout=5, refresh=False: _quotes_tx(args['codes'], refresh),
+                           {'codes': ['sh600519']}, timeout=5))
+registry.register(Provider('sina_quote', 'quote', '新浪财经', 'hq.sinajs.cn/list=',
+                           lambda args, timeout=8, refresh=False: _quotes_sina(args['codes'], refresh),
+                           {'codes': ['sh600519']}, timeout=8))
+
+
+def quotes(symbols, refresh=False):
+    if not symbols or len(symbols) > 50 or not all(SYMBOL.fullmatch(i) for i in symbols):
+        raise ValueError('股票代码无效或一次查询超过 50 个标的')
+    codes = list(dict.fromkeys(i.split('.')[0] if i.startswith('us') else i for i in symbols))
+    result = registry.call('quote', {'codes': codes, '_refresh': refresh}, refresh=refresh, swr=not refresh)
+    if not result.get('ok', True):
+        raise ValueError('上游暂无可用数据，请稍后重试')
+    return result
+
+
+def _search_tx(query):
     r = requests.get('https://smartbox.gtimg.cn/s3/', params={'q': query, 't': 'all'}, timeout=5)
     r.raise_for_status()
     text = r.content.decode('gb18030', errors='replace').partition('="')[2].split('"')[0]
@@ -168,6 +181,18 @@ def search(query):
         if SYMBOL.fullmatch(symbol) and fields[-1] != 'QZ':
             items.append(dict(symbol=symbol, name=name))
     return sorted(items, key=lambda x: (x['symbol'][2:].split('.')[0] != query.upper(), not x['name'].startswith(query)))
+
+
+def search(query):
+    query = query.strip()[:32]
+    if not query:
+        return []
+    if SYMBOL.fullmatch(query):
+        return [{'symbol': q['symbol'], 'name': q['name']} for q in quotes([query])['items']]
+    result = registry.call('search', {'query': query}, swr=True)
+    if not result.get('ok', True):
+        raise ValueError('搜索服务暂不可用')
+    return result['items']
 
 
 def intraday(days):
@@ -202,9 +227,7 @@ def aggregate(rows, period):
     return result
 
 
-def chart(symbol, period, refresh=False):
-    if not SYMBOL.fullmatch(symbol) or period not in PERIODS:
-        raise ValueError('无效的行情请求')
+def _chart_url(symbol, period):
     us = symbol.startswith('us')
     line = period in ('minute', 'five') and not (period == 'five' and us)
     origin = 'month' if period in ('quarter', 'year') else 'day' if not line and period == 'five' else period
@@ -212,9 +235,13 @@ def chart(symbol, period, refresh=False):
         endpoint = 'usMinute' if us else 'day' if period == 'five' else 'minute'
         url = HISTORY + f'{endpoint}/query?code={symbol}'
     else:
-        market = symbol[:2] if symbol[:2] in ('hk', 'us') else ''
-        url = HISTORY + f'{market}fqkline/get?param={symbol},{origin},,,320,qfq'
+        prefix = symbol[:2] if symbol[:2] in ('hk', 'us') else ''
+        url = HISTORY + f'{prefix}fqkline/get?param={symbol},{origin},,,320,qfq'
+    return url, line, origin
 
+
+def _chart_tx(symbol, period, refresh=False):
+    url, line, origin = _chart_url(symbol, period)
     def load():
         r = requests.get(url, timeout=6)
         r.raise_for_status()
@@ -235,36 +262,64 @@ def chart(symbol, period, refresh=False):
         if not points:
             raise ValueError('空行情')
         return dict(points=points, source='腾讯证券', url=url, status=status[1] if status else '', note=note)
-
-    def load_index_day():
-        try:
-            return load()
-        except (requests.RequestException, ValueError, KeyError, TypeError, IndexError):
-            import akshare as ak
-            with AK_JS_LOCK:
-                rows = ak.index_zh_daily_sina(symbol=symbol).iloc[-320:]
-            # 新浪指数成交量以股计，行情图以手计。
-            points = [[r.date.isoformat(), r.open, r.close, r.high, r.low, r.volume / 100]
-                      for r in rows.itertuples()]
-            if not points or any(min(row[1:5]) <= 0 or row[5] < 0 for row in points):
-                raise ValueError('无效的指数日线')
-            return dict(points=points, source='AKShare · 新浪财经', status='日线', note='未复权',
-                        url=f'https://finance.sina.com.cn/realstock/company/{symbol}/nc.shtml')
-
-    if period == 'day' and symbol in INDICES[:4]:
-        return cached(period + url, 600, load_index_day, refresh, 15)
-    return cached(period + url, 60 if line else 600, load, refresh)
+    data = cached(period + url, 60 if line else 600, load, refresh)
+    if refresh and data.get('stale'):
+        raise ValueError('腾讯K线刷新失败')
+    return data
 
 
-def research(kind, symbol, name, refresh=False):
-    from research import news, finance, valuation, southbound
-    fn = {'news': news, 'finance': finance, 'valuation': valuation, 'southbound': southbound}[kind]
+def _chart_ak_index(symbol, period, refresh=False):
+    url, _, _ = _chart_url(symbol, period)
+    def load():
+        import akshare as ak
+        with AK_JS_LOCK:
+            rows = ak.index_zh_daily_sina(symbol=symbol).iloc[-320:]
+        # 新浪指数成交量以股计，行情图以手计。
+        points = [[r.date.isoformat(), r.open, r.close, r.high, r.low, r.volume / 100]
+                  for r in rows.itertuples()]
+        if not points or any(min(row[1:5]) <= 0 or row[5] < 0 for row in points):
+            raise ValueError('无效的指数日线')
+        return dict(points=points, source='AKShare · 新浪财经', status='日线', note='未复权',
+                    url=f'https://finance.sina.com.cn/realstock/company/{symbol}/nc.shtml')
+    return cached(period + url, 600, load, refresh, 15)
+
+
+registry.register(Provider('tx_chart', 'chart', '腾讯证券', HISTORY + 'fqkline/get',
+                           lambda args, timeout=6, refresh=False: _chart_tx(args['symbol'], args['period'], refresh),
+                           {'symbol': 'sh600519', 'period': 'day'}, timeout=6))
+registry.register(Provider('ak_index', 'chart', 'AKShare · 新浪财经', 'index_zh_daily_sina',
+                           lambda args, timeout=15, refresh=False: _chart_ak_index(args['symbol'], args['period'], refresh),
+                           {'symbol': 'sh000001', 'period': 'day'},
+                           applies=lambda args: args.get('period') == 'day' and args.get('symbol') in INDICES[:4],
+                           local=True, timeout=15))
+
+
+def chart(symbol, period, refresh=False):
+    if not SYMBOL.fullmatch(symbol) or period not in PERIODS:
+        raise ValueError('无效的行情请求')
+    result = registry.call('chart', {'symbol': symbol, 'period': period, '_refresh': refresh},
+                           refresh=refresh, swr=not refresh)
+    if not result.get('ok', True):
+        raise ValueError('上游暂无可用数据，请稍后重试')
+    return result
+
+
+def _research_load(kind, symbol, name, refresh=False):
+    from . import research as research_module
+    fn = {'news': research_module.news, 'finance': research_module.finance,
+          'valuation': research_module.valuation, 'southbound': research_module.southbound}[kind]
     return cached(kind + symbol, 1200 if kind == 'news' else 21600, lambda: fn(symbol, name), refresh, 15)
 
 
-def fund(code, refresh=False):
-    if not re.fullmatch(r'\d{6}', code):
-        raise ValueError('请填写六位基金代码')
+def research(kind, symbol, name, refresh=False):
+    result = registry.call('research', {'kind': kind, 'symbol': symbol, 'name': name, '_refresh': refresh},
+                           refresh=refresh, swr=not refresh)
+    if not result.get('ok', True):
+        raise ValueError('上游暂无可用数据，请稍后重试')
+    return result
+
+
+def _fund_ak(code, refresh=False):
     def load():
         import akshare as ak
         with AK_JS_LOCK:
@@ -277,6 +332,24 @@ def fund(code, refresh=False):
     return cached('fund:' + code, 3600, load, refresh, 12)
 
 
+def fund(code, refresh=False):
+    if not re.fullmatch(r'\d{6}', code):
+        raise ValueError('请填写六位基金代码')
+    result = registry.call('fund', {'code': code, '_refresh': refresh}, refresh=refresh, swr=not refresh)
+    if not result.get('ok', True):
+        raise ValueError('上游暂无可用数据，请稍后重试')
+    return result
+
+
+def _dataset_load(key, refresh=False, page=1, code=''):
+    if key in {'bond', 'us_bond', 'spread'}:
+        report = cached('treasury-report', 1800, treasury_report, refresh, 15)
+        return dict(load_category(key, report=report), fetched=report['fetched'], stale=report.get('stale', False))
+    if key == 'sector':
+        return cached('sector:all', 120, lambda: load_category(key), refresh, 15)
+    return cached(f'dataset:{key}:{page}:{code}', 1800, lambda: load_category(key, page, code), refresh, 15)
+
+
 def dataset(key, refresh=False, *, page=1, code=''):
     if key not in DATASETS:
         raise ValueError('无效的数据分类')
@@ -284,9 +357,25 @@ def dataset(key, refresh=False, *, page=1, code=''):
         raise ValueError('页码超出范围')
     if code and (key not in {'holders', 'repurchase'} or not re.fullmatch(r'[0-9]{6}', code)):
         raise ValueError('此项仅支持六位A股代码')
-    if key in {'bond', 'us_bond', 'spread'}:
-        report = cached('treasury-report', 1800, treasury_report, refresh, 15)
-        return dict(load_category(key, report=report), fetched=report['fetched'], stale=report.get('stale', False))
-    if key == 'sector':
-        return cached('sector:all', 120, lambda: load_category(key), refresh, 15)
-    return cached(f'dataset:{key}:{page}:{code}', 1800, lambda: load_category(key, page, code), refresh, 15)
+    result = registry.call('dataset', {'key': key, 'page': page, 'code': code, '_refresh': refresh},
+                           refresh=refresh, swr=not refresh)
+    if not result.get('ok', True):
+        raise ValueError('上游暂无可用数据，请稍后重试')
+    return result
+
+
+registry.register(Provider('tx_search', 'search', '腾讯证券', 'smartbox.gtimg.cn/s3/',
+                           lambda args, timeout=5, refresh=False: {'items': _search_tx(args['query'])},
+                           {'query': '贵州茅台'}, timeout=5))
+registry.register(Provider('ak_fund', 'fund', 'AKShare · 天天基金', 'fund_open_fund_info_em',
+                           lambda args, timeout=12, refresh=False: _fund_ak(args['code'], refresh),
+                           {'code': '110022'}, local=True, timeout=12))
+registry.register(Provider('em_dataset', 'dataset', '东方财富等公开源', 'catalog.load_category',
+                           lambda args, timeout=15, refresh=False: _dataset_load(
+                               args['key'], refresh, page=args.get('page', 1), code=args.get('code', '')),
+                           {'key': 'sector', 'page': 1, 'code': ''}, timeout=15))
+registry.register(Provider('local_research', 'research', '公开接口与 AKShare',
+                           'research.news / finance / valuation / southbound',
+                           lambda args, timeout=15, refresh=False: _research_load(
+                               args['kind'], args['symbol'], args['name'], refresh),
+                           {'kind': 'news', 'symbol': 'sh600519', 'name': '贵州茅台'}, local=True, timeout=15))

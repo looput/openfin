@@ -7,6 +7,7 @@ from datetime import datetime
 
 from . import market
 from .catalog import _get
+from .registry import Provider, registry
 
 
 def overview(refresh=False):
@@ -96,8 +97,15 @@ def _activity():
                 source='AKShare · 乐咕乐股', url='https://legulegu.com/stockdata/market-activity')
 
 
-def breadth(refresh=False):
+def _breadth_load(refresh=False):
     return market.cached('daily:breadth', 120, _activity, refresh, 15)
+
+
+def breadth(refresh=False):
+    result = registry.call('breadth', {'_refresh': refresh}, refresh=refresh, swr=not refresh)
+    if not result.get('ok', True):
+        raise ValueError('上游暂无可用数据，请稍后重试')
+    return result
 
 
 def _headlines():
@@ -116,5 +124,20 @@ def _headlines():
     return dict(source=source, url='https://kuaixun.eastmoney.com/7_24.html', items=items)
 
 
-def headlines(refresh=False):
+def _headlines_load(refresh=False):
     return market.cached('daily:headlines', 120, _headlines, refresh)
+
+
+def headlines(refresh=False):
+    result = registry.call('headlines', {'_refresh': refresh}, refresh=refresh, swr=not refresh)
+    if not result.get('ok', True):
+        raise ValueError('上游暂无可用数据，请稍后重试')
+    return result
+
+
+registry.register(Provider('ak_breadth', 'breadth', 'AKShare · 乐咕乐股', 'stock_market_activity_legu',
+                           lambda args, timeout=15, refresh=False: _breadth_load(refresh),
+                           {}, local=True, timeout=15))
+registry.register(Provider('em_headlines', 'headlines', '东方财富', 'getFastNewsList',
+                           lambda args, timeout=8, refresh=False: _headlines_load(refresh),
+                           {}, timeout=8))

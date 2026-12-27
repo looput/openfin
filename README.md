@@ -12,10 +12,11 @@
 - **数据分类**：股票、基金、理财、大盘、板块、债券、宏观、外汇、大宗商品、期货、财经资讯、公共工具、期权、ESG、微信公众号等公开数据，可逐项开关 Agent 调用权限；支持可选的本机 WeStock CLI 通道
 - **OpenFin 助手**：对话式提问，Agent 按需调用本地工具取数并标注溯源；默认使用本地规则，可接入任意 OpenAI 兼容模型
 - **知识库**：本地导入 PDF、Office 新格式、文本、ZIP 与图片（OCR），支持手动引用片段给助手解读
+- **数据源治理**：按能力选择 provider 与调用优先级，支持探测排序、TTL 缓存与 SWR、并发合并、按源限流与熔断，并展示命中率、平均耗时与熔断状态
 
 ## 界面预览
 
-以下截图来自本机运行的 OpenFin，分别展示自选行情与助手、K 线、个股研究、每日速读、数据分类与知识库：
+以下截图来自本机运行的 OpenFin，分别展示自选行情与助手、K 线、个股研究、每日速读、数据分类、数据源与知识库：
 
 | 我的个股 · 分时与助手 | 日 K · 均线 |
 | :---: | :---: |
@@ -25,13 +26,13 @@
 | :---: | :---: |
 | ![公司一页纸](docs/images/openfin-dossier.png) | ![每日速读](docs/images/openfin-daily.png) |
 
-| 数据分类 · 18 类公开数据 | 知识库 · 本地文档 |
+| 数据分类 · 18 类公开数据 | 数据源 · 优先级与健康度 |
 | :---: | :---: |
-| ![数据分类](docs/images/openfin-catalog.png) | ![知识库](docs/images/openfin-knowledge.png) |
+| ![数据分类](docs/images/openfin-catalog.png) | ![数据源](docs/images/openfin-sources.png) |
 
-主对话界面：
-
-![OpenFin 助手](docs/images/openfin-assistant.png)
+| 知识库 · 本地文档 | 主对话 · 本地 Agent |
+| :---: | :---: |
+| ![知识库](docs/images/openfin-knowledge.png) | ![主对话](docs/images/openfin-assistant.png) |
 
 ## 快速开始
 
@@ -82,6 +83,14 @@ Windows PowerShell 可用 `$env:OPENFIN_BASE_URL="..."` 设置，或复制 `.env
 ## 数据来源
 
 公开行情与研究数据来自腾讯证券、新浪财经、东方财富、巨潮资讯等公开接口，以及 AKShare 聚合的公开数据；可选 WeStock 通道需自行安装对应 CLI 并完成授权。所有数据均标注来源与时间，拉取失败时如实显示暂无数据或历史缓存，不生成模拟行情。
+
+## 数据源治理
+
+`backend/registry.py` 为每项能力维护 provider 降级链（capability × provider），借鉴 DSH Finance 的数据源设计：
+
+- **顺序与策略**：默认顺序 → 探测报告 → 用户手动选择；手动选择保存在 `backend/.cache/provider-policy.json`，优先于探测结果，可在「数据源」页点选启停与上下调整优先级。
+- **取数保护**：TTL 缓存与陈旧窗口（SWR）、同 key 并发请求合并、HTTP 源串行间隔、本机 AKShare/WeStock 并发闸门、失败短期缓存与连续失败熔断（默认 2 次失败冷却 60 秒）。
+- **可观测与探测**：`GET /api/providers` 返回目录、健康与统计，`GET /api/provider-stats` 返回缓存命中率、平均耗时、分源成败与熔断列表；`POST /api/providers` 支持 `{"policy": {...}}` 保存策略或 `{"probe": true}` 探测全部源并写入 `backend/.cache/probe-report.json`（POST 需带 `X-OpenFin: 1`）。
 
 ## 目录结构
 

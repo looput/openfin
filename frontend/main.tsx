@@ -1,6 +1,7 @@
 import { useEffect, useState, type PointerEvent } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
+  Activity,
   BookOpenText,
   CandlestickChart,
   ChartSpline,
@@ -23,6 +24,7 @@ import {
 import Agent from './agent'
 import { Catalog, Library } from './pages'
 import Daily from './daily'
+import Sources from './sources'
 import { Logo, Modal, pages, patchView, periods, ticker, useStored } from './shared'
 import { SearchModal, StockPanel, Watch } from './stock'
 import { Context, copy, useApp, useController } from './workspace'
@@ -35,6 +37,7 @@ const navIcons = {
   stock: CandlestickChart,
   chat: MessageSquareText,
   catalog: Database,
+  sources: Activity,
   library: BookOpenText,
 }
 function Sidebar() {
@@ -71,6 +74,7 @@ function Sidebar() {
       <small>问 OpenFin</small>
       {nav('chat')}
       {nav('catalog')}
+      {nav('sources')}
       {nav('library')}
       <div className="history-head">
         <small>历史对话</small>
@@ -365,6 +369,8 @@ function App() {
           </>
         ) : w.page === 'catalog' ? (
           <Catalog />
+        ) : w.page === 'sources' ? (
+          <Sources />
         ) : w.page === 'library' ? (
           <Library />
         ) : w.page === 'daily' ? (

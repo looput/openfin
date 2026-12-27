@@ -4,6 +4,8 @@ import shutil
 import subprocess
 import time
 
+from .registry import Provider, registry
+
 
 SOURCE = 'https://skillhub.cn/skills/tencent-adm/westock-data'
 QUERIES = {
@@ -46,7 +48,7 @@ def check_auth():
     return 'CLI 已报告 READY，实际可查询范围以单次取数为准。'
 
 
-def query(kind, symbol):
+def _query(kind, symbol):
     if kind not in QUERIES or not re.fullmatch(r'(?:sh|sz|bj)\d{6}|hk\d{5}|us[A-Z]{1,6}(?:\.(?:OQ|N))?', symbol):
         raise ValueError('请选择支持的 WeStock 查询和单只沪深京、港股或美股。')
     symbol = symbol.split('.')[0]
@@ -56,3 +58,16 @@ def query(kind, symbol):
         raise ValueError('WeStock 暂无可展示的表格，或返回格式已变化。')
     return dict(source='腾讯自选股 · WeStock Data', url=SOURCE, fetched=int(time.time()),
                 title=f'{label} · {symbol}', text=text)
+
+
+def query(kind, symbol):
+    result = registry.call('westock', {'kind': kind, 'symbol': symbol})
+    if not result.get('ok', True):
+        raise ValueError(result.get('attempts', [{}])[0].get('error') or 'WeStock 暂无可用数据')
+    return result
+
+
+registry.register(Provider('ws_cli', 'westock', 'WeStock', 'westock <command>',
+                           lambda args, timeout=20, refresh=False: _query(
+                               args.get('kind', 'finance'), args.get('symbol', 'sh600519')),
+                           {'kind': 'finance', 'symbol': 'sh600519'}, local=True, timeout=20))

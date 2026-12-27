@@ -4,6 +4,7 @@ from flask import Flask, jsonify, request, send_from_directory
 from . import daily, market, westock
 from .assistant import ask, model_name
 from .documents import extract
+from .registry import registry
 
 app = Flask(__name__, static_folder=None)
 app.config['MAX_CONTENT_LENGTH'] = 8 * 1024 * 1024
@@ -31,6 +32,28 @@ def status():
     return jsonify(model=model_name(), westock=westock.installed(),
                    queries={key: item[0] for key, item in westock.QUERIES.items()},
                    series=[dict(id=key, parent=item[0], label=item[1]) for key, item in market.SERIES.items()])
+
+
+@app.get('/api/providers')
+def providers():
+    return jsonify(registry.get_catalog())
+
+
+@app.post('/api/providers')
+def providers_update():
+    body = request.get_json(silent=True)
+    if not isinstance(body, dict):
+        raise ValueError('无效的数据源操作')
+    if body.get('probe') is True:
+        return jsonify(dict(registry.probe(), catalog=registry.get_catalog()))
+    if 'policy' in body:
+        return jsonify(registry.set_policy(body['policy']))
+    raise ValueError('请提供 policy 或 probe 参数')
+
+
+@app.get('/api/provider-stats')
+def provider_stats():
+    return jsonify(registry.get_stats())
 
 
 @app.post('/api/westock')
