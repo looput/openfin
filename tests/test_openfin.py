@@ -312,6 +312,15 @@ class DatasetTests(unittest.TestCase):
 
 
 class ServerTests(unittest.TestCase):
+    def test_original_endpoints_and_methods_stay_registered(self):
+        routes = {(rule.rule, method) for rule in app.url_map.iter_rules() for method in rule.methods}
+        for rule, method in [('/', 'GET'), ('/<path:path>', 'GET'), ('/api/status', 'GET'),
+                             ('/api/search', 'GET'), ('/api/quotes', 'GET'), ('/api/daily/<section>', 'GET'),
+                             ('/api/chart/<symbol>/<period>', 'GET'), ('/api/research/<kind>/<symbol>', 'GET'),
+                             ('/api/fund/<code>', 'GET'), ('/api/data/<key>', 'GET'),
+                             ('/api/agent', 'POST'), ('/api/document', 'POST'), ('/api/westock', 'POST')]:
+            self.assertIn((rule, method), routes)
+
     def test_api_errors_are_json(self):
         with app.test_client() as client:
             unknown = client.get('/api/unknown')

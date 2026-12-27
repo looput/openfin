@@ -172,6 +172,7 @@ def document():
 @app.get('/')
 @app.get('/<path:path>')
 def web(path='index.html'):
+    # 已注册的 /api 路由优先命中，走到这里的只可能是未知接口或错误方法，统一给 JSON 404。
     if path.startswith('api/'):
         abort(404)
     if not (DIST / 'index.html').exists():
